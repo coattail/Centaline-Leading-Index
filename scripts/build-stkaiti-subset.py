@@ -15,6 +15,7 @@ SOURCE_FILES = (
     "index.html",
     "style.css",
     "app.js",
+    "housing-analysis.js",
     "house-price-data.js",
     "house-price-data-nbs-70.js",
     "house-price-data.json",

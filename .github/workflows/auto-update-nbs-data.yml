@@ -3,6 +3,8 @@ name: Auto Update NBS Data
 on:
   schedule:
     - cron: "30 2 6 * *"
+    - cron: "30 2 15 * *"
+    - cron: "30 2 20 * *"
   workflow_dispatch:
 
 permissions:
@@ -26,6 +28,9 @@ jobs:
 
       - name: Build latest NBS dataset
         run: node scripts/fetch-nbs-70city-secondhand.mjs
+
+      - name: Validate chained indices and browser snapshot
+        run: node --test tests/nbs-data-integrity.test.mjs
 
       - name: Commit and push when dataset changes
         run: |

@@ -295,6 +295,7 @@ async function updateFromOfficialReleases(existingData, requestedMaxMonth) {
     const momByCity = parseOfficialReleaseSecondhandMomTable(articleHtml);
     outputData = applyOfficialRelease(outputData, {
       month: entry.month,
+      title: entry.title,
       url: entry.url,
       momByCity,
     });
