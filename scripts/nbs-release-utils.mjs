@@ -106,7 +106,7 @@ export function parseOfficialReleaseSecondhandMomTable(html) {
     [cells.slice(0, 4), cells.slice(4, 8)].forEach((group) => {
       const city = normalizeCityName(group[0]);
       const momValue = Number(group[1]);
-      if (!city || !Number.isFinite(momValue)) return;
+      if (!city || !Number.isFinite(momValue) || momValue <= 0) return;
       momByCity.set(city, momValue);
     });
   });
@@ -120,54 +120,53 @@ export function parseOfficialReleaseSecondhandMomTable(html) {
 
 export function applyOfficialRelease(existingData, release) {
   const month = String(release?.month || "").trim();
-  if (!/^\d{4}-\d{2}$/.test(month)) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
     throw new Error(`Invalid release month: ${month || "(empty)"}`);
   }
 
   const nextData = structuredClone(existingData);
-  const dates = Array.isArray(nextData?.dates) ? [...nextData.dates] : [];
-  const targetIndex = dates.indexOf(month);
-  const writeIndex = targetIndex >= 0 ? targetIndex : dates.length;
-
-  if (targetIndex < 0) {
-    dates.push(month);
+  const dates = nextData.dates;
+  const latest = Array.isArray(dates) ? dates.at(-1) : "";
+  if (
+    !/^\d{4}-(0[1-9]|1[0-2])$/.test(latest) ||
+    (nextData.outputMaxMonth && nextData.outputMaxMonth !== latest)
+  ) {
+    throw new Error("Existing dataset does not contain a valid latest month.");
   }
+  const next = new Date(`${latest}-01T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const expected = next.toISOString().slice(0, 7);
+  // A skipped month or a historical replacement would invalidate the chain.
+  const replacingLatest = month === latest && dates.length > 1;
+  if (!replacingLatest && month !== expected) {
+    throw new Error(`Cannot append release month ${month}; expected ${expected}.`);
+  }
+  const seriesLength = dates.length;
+  const writeIndex = replacingLatest ? seriesLength - 1 : seriesLength;
+  dates[writeIndex] = month;
 
   const normalizedMomByCity = new Map();
   for (const [cityName, momValue] of release?.momByCity || []) {
     normalizedMomByCity.set(normalizeCityName(cityName), momValue);
   }
 
-  nextData.dates = dates;
   nextData.rowsParsed = dates.length;
-  nextData.outputMaxMonth = dates[dates.length - 1] || month;
+  nextData.outputMaxMonth = month;
   nextData.latestMonthFromOfficialRelease = month;
-  nextData.officialReleaseUrl = release?.url || nextData.officialReleaseUrl || null;
+  nextData.officialReleaseUrl = release.url || null;
+  nextData.officialReleaseTitle = release.title || null;
 
-  const values = nextData?.values && typeof nextData.values === "object" ? nextData.values : {};
-  nextData.values = values;
-
-  const cities = Array.isArray(nextData?.cities) ? nextData.cities : [];
-  cities.forEach((city) => {
-    const series = Array.isArray(values[city.id]) ? [...values[city.id]] : [];
-    while (series.length < dates.length) {
-      series.push(null);
+  nextData.cities.forEach((city) => {
+    const series = nextData.values?.[city.id];
+    const prev = series?.[writeIndex - 1];
+    if (!Array.isArray(series) || series.length !== seriesLength || !isFiniteNumber(prev) || prev <= 0) {
+      throw new Error(`Invalid previous chained series for city ${city.name} (${dates[writeIndex - 1]}).`);
     }
-
-    const prev = writeIndex > 0 ? series[writeIndex - 1] : city?.rebaseBaseValue ?? 100;
     const momValue = normalizedMomByCity.get(normalizeCityName(city?.name));
-    let nextValue = null;
-
-    if (isFiniteNumber(prev)) {
-      if (isFiniteNumber(momValue) && momValue > 0) {
-        nextValue = roundTo((prev * momValue) / 100, 6);
-      } else {
-        nextValue = roundTo(prev, 6);
-      }
+    if (!isFiniteNumber(momValue) || momValue <= 0) {
+      throw new Error(`Missing or invalid release MoM for city ${city.name} (${month}).`);
     }
-
-    series[writeIndex] = nextValue;
-    values[city.id] = series;
+    series[writeIndex] = roundTo((prev * momValue) / 100, 6);
     city.availableRange = buildAvailableRange(series, dates);
     city.updatedAt = month;
   });

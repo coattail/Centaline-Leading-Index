@@ -39,9 +39,15 @@
 - 跨源对比：仅在**单选且为北京/上海/广州/深圳/天津**时启用。
 - 图内汇总表开关：同步展示峰值、最新值、回撤等关键指标。
 
+### 房价图的累计跌幅与跌回月份
+
+累计跌幅按所选区间内的峰值与最新有效值计算。回撤达到 10% 时可开启标注。跌回月份从该数据源的完整历史中查找，取峰前首次升至当前水平时最接近的月份，可能早于当前区间。无匹配或未达阈值时显示横线。环比、同比也按最新观测月查找上月和上年同月，缺值时显示横线。
+
+单城视图在图内标注。多条走势并列时，宽屏在曲线末端标示跌幅与跌回月份，窄屏在图下按行排列。遮挡曲线的汇总表会移至图下。导出 PNG 时保留当前布局。
+
 ### 3) 展示与导出
 
-- 浅色 / 深色主题切换（主题偏好写入 `localStorage`）。
+- 默认使用浅色，可切换为深色。
 - 响应式布局，兼容桌面与移动端。
 - 工具栏支持标准与超清 PNG 导出；导出时自动清理非核心控件，图面更干净。
 
@@ -49,7 +55,7 @@
 
 - **Frontend**：`index.html` + `style.css` + `app.js`（Vanilla JS）。
 - **Chart Engine**：本地 `vendor/echarts.min.js`。
-- **Export Pipeline**：优先使用 `html2canvas` 捕获页面态，失败时自动降级到 ECharts 导出路径。
+- 房价图用 ECharts 和本地 Canvas 导出 PNG，按页面的实际位置绘制标注与汇总表。
 - **Data Files**：`house-price-data.js`、`house-price-data-nbs-70.js` 及对应 JSON 快照。
 - **Automation**：`.github/workflows/auto-update-nbs-data.yml` 每月自动更新 NBS 数据。
 
@@ -128,11 +134,11 @@ node scripts/fetch-nbs-70city-secondhand.mjs
 
 工作流：`.github/workflows/auto-update-nbs-data.yml`
 
-- 定时：每月 **UTC 02:30（6号）**
+- 定时：每月 **UTC 02:30（6、15、20 日）**
 - 也支持手动 `workflow_dispatch`
 - 自动流程只覆盖 NBS 数据：
   1. 运行 `node scripts/fetch-nbs-70city-secondhand.mjs`
-  2. 检测 `house-price-data-nbs-70.js/.json` 是否有变化
+  2. 校验 70 城数据、月份连续性和 JS 与 JSON 快照的一致性
   3. 有变化才自动提交并推送
 
 > 中原付费数据仍建议手动更新并复核。
@@ -144,6 +150,8 @@ Centaline-Leading-Index/
 ├── index.html
 ├── style.css
 ├── app.js
+├── housing-analysis.js
+├── chart-summary-export.js
 ├── house-price-data.js
 ├── house-price-data.json
 ├── house-price-data-nbs-70.js
@@ -171,7 +179,7 @@ Centaline-Leading-Index/
 
 ### 为什么“累计跌幅”按钮不可用？
 
-- 仅当当前序列最新值较历史峰值回撤超过阈值时开放。
+- 至少一条可见走势的最新值较区间峰值回撤达到 10% 时开放。
 
 ### 明明有自动更新，为什么仍是静态站点？
 

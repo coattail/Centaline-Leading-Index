@@ -39,9 +39,15 @@
 - Cross-source comparison is enabled only for **single-city selection** among: Beijing, Shanghai, Guangzhou, Shenzhen, Tianjin.
 - Toggleable in-chart summary table for key stats (peak, latest, drawdown, etc.).
 
+### Housing drawdowns
+
+Drawdowns use the visible peak and last valid observation. At a decline of 10% or more, the chart can mark the month nearest the first upward crossing of that level before the peak. The search uses the full history of the corresponding source. A dash means no match or a decline below the threshold. Monthly and yearly changes use the previous calendar month and the same month last year.
+
+Single series use inline labels. Multiple series use aligned values beside their endpoints on wide screens and rows below the plot on narrow screens. PNG exports preserve these positions.
+
 ### 3) Presentation and Export
 
-- Light / dark theme switch with preference persisted to `localStorage`.
+- The page opens in light mode and supports a dark theme.
 - Responsive layout for desktop and mobile.
 - Standard and ultra-HD PNG export; non-core controls are hidden during export for cleaner visuals.
 
@@ -49,7 +55,7 @@
 
 - **Frontend**: `index.html` + `style.css` + `app.js` (Vanilla JS)
 - **Charting**: local `vendor/echarts.min.js`
-- **Export**: tries `html2canvas` capture first, then falls back to ECharts export pipeline
+- The housing chart exports to PNG using ECharts and Canvas, including the visible summary table.
 - **Data**: `house-price-data.js`, `house-price-data-nbs-70.js`, plus JSON snapshots
 - **Automation**: `.github/workflows/auto-update-nbs-data.yml` refreshes NBS data monthly
 
@@ -128,11 +134,11 @@ node scripts/fetch-nbs-70city-secondhand.mjs
 
 Workflow: `.github/workflows/auto-update-nbs-data.yml`
 
-- Schedule: **02:30 UTC on day 6 of each month**
+- Schedule: **02:30 UTC on days 6, 15 and 20 each month**
 - Manual trigger: `workflow_dispatch`
 - Scope: NBS dataset only
   1. Run `node scripts/fetch-nbs-70city-secondhand.mjs`
-  2. Check diffs in `house-price-data-nbs-70.js/.json`
+  2. Validate all 70 series, calendar continuity and consistency between the JS and JSON snapshots
   3. Commit and push only when files changed
 
 > Paid Centaline source should still be refreshed manually.
@@ -144,6 +150,8 @@ Centaline-Leading-Index/
 ├── index.html
 ├── style.css
 ├── app.js
+├── housing-analysis.js
+├── chart-summary-export.js
 ├── house-price-data.js
 ├── house-price-data.json
 ├── house-price-data-nbs-70.js
@@ -171,7 +179,7 @@ Centaline-Leading-Index/
 
 ### Why is drawdown toggle unavailable?
 
-- It is enabled only when the latest value is sufficiently below its historical peak.
+- It is enabled when a visible series has fallen at least 10% from its peak in the selected range.
 
 ### If updates are automated, why is this still a static site?
 
